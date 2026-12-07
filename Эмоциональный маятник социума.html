@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Эмоциональный маятник социума</title>
+  <style>
+    :root {
+      --bg-outer: #111216;
+      --bg-frame: #181a20;
+      --card-bg: #d8d6d0;
+      --card-border: #23252d;
+      --ink: #1b1d24;
+      --text-light: #e4e2dc;
+      --text-muted: #8c8f99;
+      --accent-dot: #d4cfc3;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: 'Georgia', 'Times New Roman', serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-outer);
+      color: var(--text-light);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Рамка 9:16 */
+    .phone-frame {
+      width: 100%;
+      max-width: 420px;
+      height: 100vh;
+      max-height: 860px;
+      background: var(--bg-frame);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    @media (min-width: 450px) {
+      .phone-frame {
+        height: 92vh;
+        aspect-ratio: 9 / 16;
+        border-radius: 26px;
+        border: 2px solid #2b2e38;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+      }
+    }
+
+    /* Верхняя панель Reigns с вертикально заполняющимися иконками */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 16px 20px 12px;
+      background: #14151a;
+      border-bottom: 1px solid #262932;
+      z-index: 10;
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot-indicator {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: transparent;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .dot-indicator.active {
+      background: var(--accent-dot);
+      transform: scale(1.25);
+    }
+
+    .icon-meter {
+      position: relative;
+      width: 34px;
+      height: 34px;
+    }
+
+    .icon-bg {
+      position: absolute;
+      inset: 0;
+      color: #323540;
+    }
+
+    .icon-fill-wrap {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 50%;
+      overflow: hidden;
+      transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .icon-fill {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 34px;
+      height: 34px;
+      color: var(--text-light);
+    }
+
+    .stat-label {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    /* Текст ситуации над карточкой */
+    .dialogue-box {
+      min-height: 112px;
+      padding: 16px 24px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 16px;
+      line-height: 1.45;
+      color: var(--text-light);
+      z-index: 10;
+    }
+
+    /* Центральная арена с квадратной портретной карточкой */
+    .arena {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 4px 24px 10px;
+      position: relative;
+      perspective: 900px;
+    }
+
+    .card-back {
+      position: absolute;
+      width: calc(100% - 48px);
+      max-width: 310px;
+      aspect-ratio: 1 / 1.05;
+      background: #23252d;
+      border-radius: 16px;
+      border: 2px solid #2e313c;
+      transform: scale(0.95) translateY(8px);
+      z-index: 1;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 310px;
+      aspect-ratio: 1 / 1.05;
+      background: var(--card-bg);
+      border-radius: 16px;
+      border: 3px solid var(--card-border);
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+      position: relative;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+      transform-origin: 50% 130%;
+      transition: transform 0.18s ease-out;
+      z-index: 2;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .card:active {
+      cursor: grabbing;
+    }
+
+    .card svg {
+      width: 86%;
+      height: 86%;
+      display: block;
+    }
+
+    /* Темный баннер выбора при свайпе */
+    .choice-banner {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      background: rgba(20, 22, 28, 0.92);
+      color: var(--text-light);
+      padding: 14px 16px;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.12s ease;
+      border-bottom: 1px solid #383b47;
+      z-index: 5;
+    }
+
+    /* Кнопки выбора для удобства на ПК и мобильных */
+    .controls {
+      padding: 6px 24px 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      z-index: 10;
+    }
+
+    .btn-choice {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #20232b;
+      color: var(--text-light);
+      border: 1px solid #343844;
+      border-radius: 10px;
+      padding: 10px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.25;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      min-height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .btn-choice:hover {
+      background: #2a2e38;
+      border-color: #6b7080;
+    }
+
+    .btn-choice:active {
+      transform: scale(0.98);
+    }
+
+    /* Нижний футер в стиле Reigns */
+    .footer-bar {
+      padding: 10px 24px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 12px;
+      color: var(--text-muted);
+      border-top: 1px solid #22252e;
+      background: #14151a;
+      z-index: 10;
+    }
+
+    .char-role {
+      font-weight: 700;
+      color: var(--text-light);
+      letter-spacing: 0.3px;
+    }
+
+    /* Экраны старта и финала */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      background: var(--bg-frame);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 32px 26px;
+      text-align: center;
+    }
+
+    .hidden {
+      display: none !important;
+      pointer-events: none !important;
+    }
+
+    .overlay-tag {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      border: 1px solid #353844;
+      padding: 5px 12px;
+      border-radius: 20px;
+      margin-bottom: 18px;
+    }
+
+    .overlay-screen h1 {
+      font-size: 24px;
+      font-weight: 700;
+      margin: 0 0 14px;
+      line-height: 1.25;
+      color: var(--text-light);
+    }
+
+    .overlay-screen p {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.55;
+      color: #a6a9b3;
+      margin: 0 0 28px;
+    }
+
+    .btn-primary {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--card-bg);
+      color: var(--ink);
+      border: none;
+      border-radius: 10px;
+      padding: 14px 28px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.9;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .end-emblem {
+      width: 64px;
+      height: 64px;
+      margin-bottom: 16px;
+      color: var(--card-bg);
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-frame">
+    <!-- Стартовый экран -->
+    <div id="start-screen" class="overlay-screen">
+      <div class="overlay-tag">Интерактивная модель</div>
+      <h1>Эмоциональный маятник социума</h1>
+      <p>
+        Ты — обычный студент в мире негласных социальных правил. Впереди 12 ситуаций: от блогеров и одногруппников до общения со студентами с ОВЗ и деканатом.
+        <br /><br />
+        Свайпай карточку влево или вправо (или используй кнопки). Удержи все 4 ресурса выше нуля, чтобы сохранить <b>эмоциональную автономию</b>.
+      </p>
+      <button id="btn-start" class="btn-primary" type="button">Начать</button>
+    </div>
+
+    <!-- Финальный экран -->
+    <div id="end-screen" class="overlay-screen hidden">
+      <div id="end-emblem" class="end-emblem"></div>
+      <div id="end-badge" class="overlay-tag">Финал</div>
+      <h1 id="end-title">Эмоциональная автономия</h1>
+      <p id="end-desc">Описание исхода.</p>
+      <button id="btn-restart" class="btn-primary" type="button">Начать заново</button>
+    </div>
+
+    <!-- Верхняя панель 4 иконок-шкал -->
+    <div class="stats-bar">
+      <!-- Тонус -->
+      <div class="stat-item">
+        <div class="dot-indicator" id="dot-joy"></div>
+        <div class="icon-meter">
+          <svg class="icon-bg" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm-3.5 7.5A1.5 1.5 0 1 1 7 11a1.5 1.5 0 0 1 1.5-1.5zm7 0A1.5 1.5 0 1 1 14 11a1.5 1.5 0 0 1 1.5-1.5zm-3.5 8a5.5 5.5 0 0 1-4.8-2.8.75.75 0 0 1 1.3-.75 4 4 0 0 0 7 0 .75.75 0 0 1 1.3.75A5.5 5.5 0 0 1 12 17.5z"/>
+          </svg>
+          <div class="icon-fill-wrap" id="fill-joy">
+            <svg class="icon-fill" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm-3.5 7.5A1.5 1.5 0 1 1 7 11a1.5 1.5 0 0 1 1.5-1.5zm7 0A1.5 1.5 0 1 1 14 11a1.5 1.5 0 0 1 1.5-1.5zm-3.5 8a5.5 5.5 0 0 1-4.8-2.8.75.75 0 0 1 1.3-.75 4 4 0 0 0 7 0 .75.75 0 0 1 1.3.75A5.5 5.5 0 0 1 12 17.5z"/>
+            </svg>
+          </div>
+        </div>
+        <div class="stat-label">Тонус</div>
+      </div>
+
+      <!-- Контроль -->
+      <div class="stat-item">
+        <div class="dot-indicator" id="dot-ctrl"></div>
+        <div class="icon-meter">
+          <svg class="icon-bg" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 3a2 2 0 1 0 2 2 2 2 0 0 0-2-2zm-5 7h10v2H7zm1 4h8v2H8zm2 4h4v2h-4z"/>
+          </svg>
+          <div class="icon-fill-wrap" id="fill-ctrl">
+            <svg class="icon-fill" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 3a2 2 0 1 0 2 2 2 2 0 0 0-2-2zm-5 7h10v2H7zm1 4h8v2H8zm2 4h4v2h-4z"/>
+            </svg>
+          </div>
+        </div>
+        <div class="stat-label">Контроль</div>
+      </div>
+
+      <!-- Границы -->
+      <div class="stat-item">
+        <div class="dot-indicator" id="dot-bound"></div>
+        <div class="icon-meter">
+          <svg class="icon-bg" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+          </svg>
+          <div class="icon-fill-wrap" id="fill-bound">
+            <svg class="icon-fill" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+            </svg>
+          </div>
+        </div>
+        <div class="stat-label">Границы</div>
+      </div>
+
+      <!-- Опора -->
+      <div class="stat-item">
+        <div class="dot-indicator" id="dot-supp"></div>
+        <div class="icon-meter">
+          <svg class="icon-bg" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
+          </svg>
+          <div class="icon-fill-wrap" id="fill-supp">
+            <svg class="icon-fill" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
+            </svg>
+          </div>
+        </div>
+        <div class="stat-label">Опора</div>
+      </div>
+    </div>
+
+    <!-- Текст ситуации над карточкой -->
+    <div class="dialogue-box" id="card-text">
+      Текст ситуации...
+    </div>
+
+    <!-- Арена карточки -->
+    <div class="arena">
+      <div class="card-back"></div>
+      <div class="card" id="game-card">
+        <div class="choice-banner" id="choice-banner">Выбор</div>
+        <div id="card-art" style="width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: center;"></div>
+      </div>
+    </div>
+
+    <!-- Кнопки выбора -->
+    <div class="controls">
+      <button class="btn-choice" id="btn-left" type="button">Левый выбор</button>
+      <button class="btn-choice" id="btn-right" type="button">Правый выбор</button>
+    </div>
+
+    <!-- Нижний футер -->
+    <div class="footer-bar">
+      <span class="char-role" id="char-role">Блогер-инфлюенсер</span>
+      <span id="step-counter">Ситуация 1 / 12</span>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // Геометрические монохромные портреты в фирменном стиле Reigns (split-tone shading, угловатые силуэты)
+      const portraits = {
+        blogger: `<svg viewBox="0 0 220 220">
+          <!-- Кольцевая лампа на фоне -->
+          <circle cx="110" cy="84" r="66" fill="none" stroke="#c2bfb8" stroke-width="5"/>
+          <circle cx="110" cy="84" r="60" fill="none" stroke="#8c8f99" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <!-- Плечи и куртка -->
+          <polygon points="32,220 56,144 110,144 110,220" fill="#4e525e"/>
+          <polygon points="110,144 164,144 188,220 110,220" fill="#343742"/>
+          <polygon points="94,144 110,176 126,144" fill="#d8d6d0"/>
+          <!-- Шея -->
+          <polygon points="96,126 110,126 110,148 92,148" fill="#a8a59e"/>
+          <polygon points="110,126 124,126 128,148 110,148" fill="#7d7b76"/>
+          <!-- Угловатая голова (split-tone) -->
+          <polygon points="72,60 110,48 110,132 82,122" fill="#c7c4bc"/>
+          <polygon points="110,48 148,60 138,122 110,132" fill="#8f8d87"/>
+          <!-- Причёска -->
+          <polygon points="68,66 84,36 110,42 110,60 74,66" fill="#2d3039"/>
+          <polygon points="110,42 142,38 152,66 110,60" fill="#1b1d24"/>
+          <!-- Геометрические глаза и брови -->
+          <polygon points="82,78 102,82 102,85 82,82" fill="#1b1d24"/>
+          <polygon points="138,78 118,82 118,85 138,82" fill="#1b1d24"/>
+          <rect x="86" y="88" width="12" height="5" fill="#1b1d24"/>
+          <rect x="122" y="88" width="12" height="5" fill="#1b1d24"/>
+          <!-- Нос и ухмылка -->
+          <polygon points="110,84 110,104 103,104" fill="#63615c"/>
+          <polygon points="94,114 110,118 126,112 110,115" fill="#1b1d24"/>
+          <!-- Смартфон в руке -->
+          <polygon points="154,112 184,104 190,158 160,166" fill="#1b1d24" stroke="#d8d6d0" stroke-width="2"/>
+          <polygon points="160,116 180,111 184,150 164,155" fill="#5e6270"/>
+          <circle cx="170" cy="126" r="4" fill="#d8d6d0"/>
+        </svg>`,
+
+        ovz: `<svg viewBox="0 0 220 220">
+          <!-- Спинка и колёса инвалидного кресла -->
+          <rect x="52" y="106" width="8" height="72" fill="#23252d"/>
+          <rect x="160" y="106" width="8" height="72" fill="#23252d"/>
+          <circle cx="52" cy="192" r="24" fill="none" stroke="#1b1d24" stroke-width="6"/>
+          <circle cx="52" cy="192" r="10" fill="none" stroke="#5e6270" stroke-width="2.5"/>
+          <circle cx="168" cy="192" r="24" fill="none" stroke="#1b1d24" stroke-width="6"/>
+          <circle cx="168" cy="192" r="10" fill="none" stroke="#5e6270" stroke-width="2.5"/>
+          <!-- Плечи и свитер -->
+          <polygon points="44,220 62,144 110,144 110,220" fill="#636773"/>
+          <polygon points="110,144 158,144 176,220 110,220" fill="#444852"/>
+          <!-- Шея -->
+          <polygon points="96,126 110,126 110,146 94,146" fill="#a8a59e"/>
+          <polygon points="110,126 124,126 126,146 110,146" fill="#7d7b76"/>
+          <!-- Угловатая голова (split-tone) -->
+          <polygon points="74,60 110,50 110,130 82,120" fill="#c7c4bc"/>
+          <polygon points="110,50 146,60 138,120 110,130" fill="#8f8d87"/>
+          <!-- Слуховой аппарат -->
+          <path d="M145 84 Q154 84 152 98" fill="none" stroke="#1b1d24" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="146" cy="98" r="3.5" fill="#d8d6d0" stroke="#1b1d24" stroke-width="1.5"/>
+          <!-- Волосы -->
+          <polygon points="72,64 84,42 110,46 110,60 76,64" fill="#3a3d47"/>
+          <polygon points="110,46 136,42 148,64 110,60" fill="#23252d"/>
+          <!-- Очки и глаза -->
+          <polygon points="80,80 104,80 102,94 82,94" fill="none" stroke="#1b1d24" stroke-width="3"/>
+          <polygon points="116,80 140,80 138,94 118,94" fill="none" stroke="#1b1d24" stroke-width="3"/>
+          <line x1="104" y1="85" x2="116" y2="85" stroke="#1b1d24" stroke-width="3"/>
+          <rect x="89" y="85" width="6" height="4" fill="#1b1d24"/>
+          <rect x="125" y="85" width="6" height="4" fill="#1b1d24"/>
+          <!-- Нос и спокойный рот -->
+          <polygon points="110,84 110,104 104,104" fill="#63615c"/>
+          <line x1="96" y1="114" x2="124" y2="114" stroke="#1b1d24" stroke-width="3"/>
+        </svg>`,
+
+        peer: `<svg viewBox="0 0 220 220">
+          <!-- Худи с капюшоном -->
+          <polygon points="30,220 52,140 110,140 110,220" fill="#3f434f"/>
+          <polygon points="110,140 168,140 190,220 110,220" fill="#282b33"/>
+          <polygon points="72,140 110,164 148,140 138,128 82,128" fill="#1b1d24"/>
+          <line x1="96" y1="158" x2="94" y2="188" stroke="#d8d6d0" stroke-width="2.5"/>
+          <line x1="124" y1="158" x2="126" y2="188" stroke="#d8d6d0" stroke-width="2.5"/>
+          <!-- Шея -->
+          <polygon points="96,124 110,124 110,144 94,144" fill="#a8a59e"/>
+          <polygon points="110,124 124,124 126,144 110,144" fill="#7d7b76"/>
+          <!-- Угловатая голова (split-tone) -->
+          <polygon points="72,62 110,52 110,130 80,118" fill="#c7c4bc"/>
+          <polygon points="110,52 148,62 140,118 110,130" fill="#8f8d87"/>
+          <!-- Кепка -->
+          <polygon points="68,62 82,36 110,36 110,62" fill="#4e525e"/>
+          <polygon points="110,36 138,36 152,62 110,62" fill="#2d3039"/>
+          <polygon points="62,62 158,62 168,70 72,70" fill="#1b1d24"/>
+          <!-- Нахмуренные брови и глаза -->
+          <polygon points="80,78 102,84 102,88 80,82" fill="#1b1d24"/>
+          <polygon points="140,78 118,84 118,88 140,82" fill="#1b1d24"/>
+          <rect x="86" y="88" width="10" height="5" fill="#1b1d24"/>
+          <rect x="124" y="88" width="10" height="5" fill="#1b1d24"/>
+          <!-- Нос и скептичный рот -->
+          <polygon points="110,84 110,104 104,104" fill="#63615c"/>
+          <polygon points="96,116 112,112 124,116 112,114" fill="#1b1d24"/>
+        </svg>`,
+
+        dean: `<svg viewBox="0 0 220 220">
+          <!-- Строгий пиджак и рубашка -->
+          <polygon points="28,220 50,138 110,138 110,220" fill="#2d3039"/>
+          <polygon points="110,138 170,138 192,220 110,220" fill="#1b1d24"/>
+          <polygon points="92,138 110,186 128,138" fill="#d8d6d0"/>
+          <!-- Галстук -->
+          <polygon points="106,142 114,142 116,184 110,196 104,184" fill="#5e6270"/>
+          <!-- Шея -->
+          <polygon points="96,124 110,124 110,142 94,142" fill="#a8a59e"/>
+          <polygon points="110,124 124,124 126,142 110,142" fill="#7d7b76"/>
+          <!-- Угловатая голова (split-tone) -->
+          <polygon points="74,56 110,46 110,130 82,118" fill="#c7c4bc"/>
+          <polygon points="110,46 146,56 138,118 110,130" fill="#8f8d87"/>
+          <!-- Зализанные волосы -->
+          <polygon points="72,62 80,38 110,42 110,56 76,62" fill="#4e525e"/>
+          <polygon points="110,42 140,38 148,62 110,56" fill="#2d3039"/>
+          <!-- Строгие прямоугольные очки -->
+          <rect x="78" y="78" width="26" height="14" fill="#1b1d24" fill-opacity="0.15" stroke="#1b1d24" stroke-width="3.5"/>
+          <rect x="116" y="78" width="26" height="14" fill="#1b1d24" fill-opacity="0.15" stroke="#1b1d24" stroke-width="3.5"/>
+          <line x1="104" y1="84" x2="116" y2="84" stroke="#1b1d24" stroke-width="3.5"/>
+          <rect x="88" y="83" width="6" height="4" fill="#1b1d24"/>
+          <rect x="126" y="83" width="6" height="4" fill="#1b1d24"/>
+          <!-- Нос и поджатые губы -->
+          <polygon points="110,84 110,104 103,104" fill="#63615c"/>
+          <line x1="94" y1="114" x2="126" y2="114" stroke="#1b1d24" stroke-width="3.5"/>
+        </svg>`
+      };
+
+      const cards = [
+        {
+          role: 'Блогер-инфлюенсер', char: 'blogger',
+          text: 'Блогер тычет камерой в лицо: «Скажи на рилс, что ты заряжен на успех, или ты лузер!»',
+          left: { label: 'Подыграть на камеру', fx: { joy: -10, ctrl: 0, bound: -20, supp: 10 } },
+          right: { label: 'Отодвинуть камеру и уйти', fx: { joy: 5, ctrl: 5, bound: 15, supp: -15 } }
+        },
+        {
+          role: 'Студент с ОВЗ', char: 'ovz',
+          text: 'Одногруппник на коляске тянется за книгой на верхней полке. Все вокруг отводят взгляд.',
+          left: { label: 'Спросить, нужна ли помощь', fx: { joy: 10, ctrl: 5, bound: 5, supp: 15 } },
+          right: { label: 'Молча выхватить из жалости', fx: { joy: -5, ctrl: -15, bound: -15, supp: -5 } }
+        },
+        {
+          role: 'Одногруппники', char: 'peer',
+          text: 'В общем чате группы травят новичка за старую одежду и ждут твоего смеющегося смайлика.',
+          left: { label: 'Поставить смайлик как все', fx: { joy: -15, ctrl: 0, bound: -25, supp: 10 } },
+          right: { label: 'Написать «хватит»', fx: { joy: 5, ctrl: 10, bound: 20, supp: -20 } }
+        },
+        {
+          role: 'Деканат', char: 'dean',
+          text: 'Методист в деканате кричит на тебя из-за чужой ошибки в документах и требует извиниться.',
+          left: { label: 'Проглотить и извиниться', fx: { joy: -15, ctrl: 10, bound: -20, supp: 0 } },
+          right: { label: 'Спокойно указать на ошибку', fx: { joy: 5, ctrl: -10, bound: 15, supp: -10 } }
+        },
+        {
+          role: 'Блогер-инфлюенсер', char: 'blogger',
+          text: 'Ты валишься с ног после пар, а блогер зовет на ночной марафон стартапов ради «продуктивности 24/7».',
+          left: { label: 'Пойти, чтобы не отставать', fx: { joy: -25, ctrl: -10, bound: -15, supp: 10 } },
+          right: { label: 'Выспаться и отключить сеть', fx: { joy: 20, ctrl: 10, bound: 15, supp: -10 } }
+        },
+        {
+          role: 'Студент с ОВЗ', char: 'ovz',
+          text: 'Проект в паре со слабослышащим студентом. Друзья шепчут: «Сделай всё сам, он не потянет».',
+          left: { label: 'Взять всё на себя', fx: { joy: -15, ctrl: -10, bound: -10, supp: -10 } },
+          right: { label: 'Распределить задачи на равных', fx: { joy: 10, ctrl: 10, bound: 10, supp: 15 } }
+        },
+        {
+          role: 'Одногруппники', char: 'peer',
+          text: 'Вся группа решила прогулять сложную пару во дворе, а тебя называют «ботаном» за отказ.',
+          left: { label: 'Пойти со всеми гулять', fx: { joy: 5, ctrl: 0, bound: -20, supp: 15 } },
+          right: { label: 'Остаться на паре', fx: { joy: -10, ctrl: 10, bound: 20, supp: -20 } }
+        },
+        {
+          role: 'Преподаватель', char: 'dean',
+          text: 'На защите проекта преподаватель публично высмеивает твою идею перед всей аудиторией.',
+          left: { label: 'Резко ответить и уйти', fx: { joy: -5, ctrl: -30, bound: 10, supp: -15 } },
+          right: { label: 'Выдохнуть и запросить аргументы', fx: { joy: -10, ctrl: 15, bound: 15, supp: 5 } }
+        },
+        {
+          role: 'Блогер-инфлюенсер', char: 'blogger',
+          text: 'Знакомый хвастается новой машиной в сторис и пишет: «А ты всё еще за стипендию учишься?»',
+          left: { label: 'Начать оправдываться', fx: { joy: -20, ctrl: -10, bound: -15, supp: 0 } },
+          right: { label: 'Пожелать удачи и закрыть чат', fx: { joy: 10, ctrl: 15, bound: 15, supp: 0 } }
+        },
+        {
+          role: 'Студент с ОВЗ', char: 'ovz',
+          text: 'Ты случайно задел плечом студента с ДЦП в толпе, и он резко вспылил из-за прошлых обид.',
+          left: { label: 'Наорать в ответ', fx: { joy: -10, ctrl: -25, bound: 0, supp: -15 } },
+          right: { label: 'Спокойно извиниться и отойти', fx: { joy: 5, ctrl: 20, bound: 10, supp: 10 } }
+        },
+        {
+          role: 'Одногруппники', char: 'peer',
+          text: 'Одногруппники в общежитии просят рассказать личный секрет твоего друга «чисто поржать».',
+          left: { label: 'Рассказать ради компании', fx: { joy: -15, ctrl: 0, bound: -20, supp: 10 } },
+          right: { label: 'Отказать и сменить тему', fx: { joy: 10, ctrl: 10, bound: 20, supp: -15 } }
+        },
+        {
+          role: 'Деканат', char: 'dean',
+          text: 'Тебе предлагают стать старостой, но придется постоянно давить на группу по указке сверху.',
+          left: { label: 'Согласиться ради статуса', fx: { joy: -15, ctrl: -10, bound: -15, supp: -10 } },
+          right: { label: 'Отказаться, сохранив свои дела', fx: { joy: 15, ctrl: 10, bound: 15, supp: 5 } }
+        }
+      ];
+
+      let stats = { joy: 50, ctrl: 50, bound: 50, supp: 50 };
+      let currentIdx = 0;
+      let isDragging = false;
+      let startX = 0;
+      let currentX = 0;
+
+      const startScreen = document.getElementById('start-screen');
+      const endScreen = document.getElementById('end-screen');
+      const cardEl = document.getElementById('game-card');
+      const choiceBanner = document.getElementById('choice-banner');
+      const btnStart = document.getElementById('btn-start');
+      const btnRestart = document.getElementById('btn-restart');
+      const btnLeft = document.getElementById('btn-left');
+      const btnRight = document.getElementById('btn-right');
+
+      function updateMeters() {
+        for (const k in stats) {
+          stats[k] = Math.max(0, Math.min(100, stats[k]));
+          document.getElementById('fill-' + k).style.height = stats[k] + '%';
+        }
+      }
+
+      function renderCard() {
+        if (currentIdx >= cards.length) {
+          showEnd('win');
+          return;
+        }
+        const c = cards[currentIdx];
+        document.getElementById('card-text').innerText = c.text;
+        document.getElementById('card-art').innerHTML = portraits[c.char];
+        document.getElementById('char-role').innerText = c.role;
+        document.getElementById('step-counter').innerText = `Ситуация ${currentIdx + 1} / ${cards.length}`;
+        btnLeft.innerText = c.left.label;
+        btnRight.innerText = c.right.label;
+
+        cardEl.style.transform = 'translateX(0) rotate(0deg)';
+        choiceBanner.style.opacity = 0;
+      }
+
+      function previewDots(dir) {
+        if (currentIdx >= cards.length) return;
+        const fx = cards[currentIdx][dir].fx;
+        for (const k in fx) {
+          const dot = document.getElementById('dot-' + k);
+          if (fx[k] !== 0) {
+            dot.classList.add('active');
+          } else {
+            dot.classList.remove('active');
+          }
+        }
+      }
+
+      function clearDots() {
+        ['joy', 'ctrl', 'bound', 'supp'].forEach((k) => {
+          document.getElementById('dot-' + k).classList.remove('active');
+        });
+      }
+
+      function showEnd(type) {
+        const endings = {
+          joy: {
+            badge: 'Поражение • Тонус 0%',
+            title: 'Выгорание и апатия',
+            desc: 'Постоянная подстройка под чужие ожидания полностью истощила твой ресурс. Сформировалась выученная беспомощность.'
+          },
+          ctrl: {
+            badge: 'Поражение • Контроль 0%',
+            title: 'Аффективный срыв',
+            desc: 'Накопленная фрустрация прорвалась наружу. Ты сорвался на окружающих и окончательно испортил отношения со средой.'
+          },
+          bound: {
+            badge: 'Поражение • Границы 0%',
+            title: 'Полный конформизм',
+            desc: 'Ты полностью растворился в мнении толпы, потеряв собственное «Я» и способность отличать свои чувства от навязанных.'
+          },
+          supp: {
+            badge: 'Поражение • Опора 0%',
+            title: 'Тотальная изоляция',
+            desc: 'Конфликты и отказ от гибкости привели к тому, что социум полностью отторг тебя, оставив в одиночестве.'
+          },
+          win: {
+            badge: 'Победа • Баланс сохранён',
+            title: 'Эмоциональная автономия',
+            desc: 'Ты прошёл все 12 социальных ситуаций! Ты умеешь учитывать контекст и общаться на равных, но не позволяешь среде управлять твоими эмоциями.'
+          }
+        };
+
+        const e = endings[type];
+        document.getElementById('end-badge').innerText = e.badge;
+        document.getElementById('end-title').innerText = e.title;
+        document.getElementById('end-desc').innerText = e.desc;
+        document.getElementById('end-emblem').innerHTML = type === 'win'
+          ? `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1 14l-4-4 1.41-1.41L11 13.17l4.59-4.58L17 10l-6 6z"/></svg>`
+          : `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>`;
+        endScreen.classList.remove('hidden');
+      }
+
+      function choose(dir) {
+        if (currentIdx >= cards.length) return;
+        clearDots();
+        const fx = cards[currentIdx][dir].fx;
+        for (const k in fx) {
+          stats[k] += fx[k];
+        }
+        updateMeters();
+
+        if (stats.joy <= 0) return showEnd('joy');
+        if (stats.ctrl <= 0) return showEnd('ctrl');
+        if (stats.bound <= 0) return showEnd('bound');
+        if (stats.supp <= 0) return showEnd('supp');
+
+        currentIdx++;
+        renderCard();
+      }
+
+      function startGame() {
+        stats = { joy: 50, ctrl: 50, bound: 50, supp: 50 };
+        currentIdx = 0;
+        startScreen.classList.add('hidden');
+        endScreen.classList.add('hidden');
+        updateMeters();
+        renderCard();
+      }
+
+      btnStart.addEventListener('click', startGame);
+      btnRestart.addEventListener('click', startGame);
+
+      btnLeft.addEventListener('click', () => choose('left'));
+      btnLeft.addEventListener('mouseenter', () => previewDots('left'));
+      btnLeft.addEventListener('mouseleave', clearDots);
+
+      btnRight.addEventListener('click', () => choose('right'));
+      btnRight.addEventListener('mouseenter', () => previewDots('right'));
+      btnRight.addEventListener('mouseleave', clearDots);
+
+      // Свайпы с поворотом вокруг нижней точки опоры (Reigns)
+      cardEl.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        startX = e.clientX;
+        cardEl.style.transition = 'none';
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        currentX = e.clientX - startX;
+        const rot = currentX * 0.06;
+        cardEl.style.transform = `translateX(${currentX}px) rotate(${rot}deg)`;
+
+        if (currentX < -25) {
+          choiceBanner.innerText = cards[currentIdx].left.label;
+          choiceBanner.style.opacity = Math.min(1, Math.abs(currentX) / 90);
+          previewDots('left');
+        } else if (currentX > 25) {
+          choiceBanner.innerText = cards[currentIdx].right.label;
+          choiceBanner.style.opacity = Math.min(1, currentX / 90);
+          previewDots('right');
+        } else {
+          choiceBanner.style.opacity = 0;
+          clearDots();
+        }
+      });
+
+      window.addEventListener('pointerup', () => {
+        if (!isDragging) return;
+        isDragging = false;
+        cardEl.style.transition = 'transform 0.22s ease-out';
+
+        if (currentX < -85) {
+          choose('left');
+        } else if (currentX > 85) {
+          choose('right');
+        } else {
+          cardEl.style.transform = 'translateX(0) rotate(0deg)';
+          choiceBanner.style.opacity = 0;
+          clearDots();
+        }
+        currentX = 0;
+      });
+    });
+  </script>
+</body>
+</html>
